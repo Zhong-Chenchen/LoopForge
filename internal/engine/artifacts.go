@@ -19,6 +19,7 @@ import (
 )
 
 const maxArtifactBytes = 1 << 20
+const webhookInputNode = "$webhook"
 
 // artifactSeq keeps IDs unique when parallel branches publish in the same
 // clock tick.
@@ -61,12 +62,36 @@ func materializeInputs(workspace string, wf domain.WorkflowDefinition, node doma
 		}
 		writeInputManifestEntry(&manifest, artifact, rel)
 	}
+	for _, artifact := range webhookInputArtifacts(run) {
+		rel := webhookInputPath(artifact)
+		if err := materializeOneInput(workspace, rel, artifact, open); err != nil {
+			return "", fmt.Errorf("write webhook input %s: %w", rel, err)
+		}
+		writeInputManifestEntry(&manifest, artifact, rel)
+	}
 	handoffManifest, err := materializeSOPHandoffInputs(workspace, run)
 	if err != nil {
 		return "", err
 	}
 	manifest.WriteString(handoffManifest)
 	return strings.TrimSpace(manifest.String()), nil
+}
+
+func webhookInputArtifacts(run domain.Run) []domain.Artifact {
+	if run.ExecutionContext.WebhookTriggerID == "" || run.ExecutionContext.ParentRunID != "" {
+		return nil
+	}
+	var out []domain.Artifact
+	for _, artifact := range run.Artifacts {
+		if artifact.NodeID == webhookInputNode && (artifact.Name == "body" || artifact.Name == "headers") {
+			out = append(out, artifact)
+		}
+	}
+	return out
+}
+
+func webhookInputPath(artifact domain.Artifact) string {
+	return ".agentflow/inputs/webhook/" + artifact.Name + ".json"
 }
 
 func materializeOneInput(workspace, rel string, artifact domain.Artifact, open []func(string) (io.ReadCloser, error)) error {

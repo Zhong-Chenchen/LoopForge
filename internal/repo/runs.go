@@ -1227,6 +1227,9 @@ func (r *RunsRepo) persistRun(tx *gorm.DB, run domain.Run, current runRow) error
 	// cancel/pause request (master's writeRun has the same omission).
 	var err error
 	if current.ID == "" {
+		if err := insertWebhookEvent(tx, run); err != nil {
+			return err
+		}
 		err = tx.Table("runs").Create(runRowValues(run)).Error
 	} else {
 		err = upsertColumns(tx, "runs", runRowValues(run), []string{

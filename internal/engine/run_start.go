@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"strings"
 	"time"
@@ -91,6 +92,19 @@ func (e *Engine) StartWithRepositories(ctx context.Context, workflowID, input st
 		}
 	}
 	return e.startWorkflowDefinition(ctx, wf, input, repositories, executionContext, false)
+}
+
+// StartWebhook starts a published LOOP with immutable request artifacts. The run,
+// event idempotency record and artifacts are committed together before execution.
+func (e *Engine) StartWebhook(ctx context.Context, workflowID string, body, headers []byte, executionContext domain.TelemetryContext) (domain.Run, error) {
+	wf, ok := e.repo.Workflow(workflowID)
+	if !ok || wf.Status != "published" || wf.PublishedRevision != 0 && wf.PublishedRevision != wf.Revision {
+		return domain.Run{}, fmt.Errorf("webhook requires a published LOOP")
+	}
+	return e.startWorkflowDefinitionSeeded(ctx, wf, "Webhook event "+executionContext.WebhookEventID, nil, executionContext, false, func(run *domain.Run) {
+		run.Artifacts = append(run.Artifacts, domain.Artifact{ID: run.ID + "-webhook-body", RunID: run.ID, NodeID: webhookInputNode, Name: "body", Path: ".agentflow/inputs/webhook/body.json", MediaType: "application/json", Size: int64(len(body)), SHA256: fmt.Sprintf("%x", sha256.Sum256(body)), Content: string(body), CreatedAt: time.Now().UTC()})
+		run.Artifacts = append(run.Artifacts, domain.Artifact{ID: run.ID + "-webhook-headers", RunID: run.ID, NodeID: webhookInputNode, Name: "headers", Path: ".agentflow/inputs/webhook/headers.json", MediaType: "application/json", Size: int64(len(headers)), SHA256: fmt.Sprintf("%x", sha256.Sum256(headers)), Content: string(headers), CreatedAt: time.Now().UTC()})
+	})
 }
 
 // startWorkflowDefinition also accepts a run-only conversation workspace definition.

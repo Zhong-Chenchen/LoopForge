@@ -203,6 +203,7 @@ type Store struct {
 	*NotificationsRepo
 	*BotInteractionsRepo
 	*EvolutionRepo
+	*WebhooksRepo
 }
 
 // newStore wires the shared deps and every cross-domain pointer. Domains have
@@ -235,6 +236,7 @@ func newStore(db *gorm.DB) *Store {
 	s.SpacesRepo = &SpacesRepo{deps: d}
 	s.KnowledgeRepo = &KnowledgeRepo{deps: d}
 	s.EvolutionRepo = &EvolutionRepo{deps: d, catalog: s.CatalogRepo}
+	s.WebhooksRepo = &WebhooksRepo{deps: d}
 	s.PlatformSettingsRepo = &PlatformSettingsRepo{deps: d}
 	s.SSHHostTrustRepo = &SSHHostTrustRepo{deps: d}
 	s.HTTPSHostTrustRepo = &HTTPSHostTrustRepo{deps: d}

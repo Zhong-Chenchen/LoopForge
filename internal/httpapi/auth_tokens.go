@@ -75,6 +75,13 @@ func (h *tokenHandlers) userAccessAuth() gin.HandlerFunc {
 	}
 }
 
+func isWebhookTriggerPath(path string) bool {
+	if !strings.HasPrefix(path, "/api/webhooks/") {
+		return false
+	}
+	return len(strings.TrimPrefix(path, "/api/webhooks/")) > 0 && !strings.Contains(strings.TrimPrefix(path, "/api/webhooks/"), "/")
+}
+
 func isKnowledgeOAuthCallbackPath(path string) bool {
 	if path == "/api/knowledge/oauth/callback" {
 		return true
@@ -91,6 +98,10 @@ func isKnowledgeOAuthCallbackPath(path string) bool {
 }
 
 func protectedAccessPath(path string) bool {
+	// Webhook ingestion always checks its own per-entry credential.
+	if isWebhookTriggerPath(path) {
+		return false
+	}
 	// Ingestion always checks its own project-scoped credential.
 	if path == insightIngestPath {
 		return false

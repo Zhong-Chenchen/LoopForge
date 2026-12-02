@@ -310,6 +310,11 @@ func runnerArtifactInputs(wf domain.WorkflowDefinition, node domain.WorkflowNode
 		files = append(files, runnerInputFile(artifact, rel, transfer))
 		writeInputManifestEntry(&manifest, artifact, rel)
 	}
+	for _, artifact := range webhookInputArtifacts(run) {
+		rel := webhookInputPath(artifact)
+		files = append(files, runnerInputFile(artifact, rel, transfer))
+		writeInputManifestEntry(&manifest, artifact, rel)
+	}
 	handoffManifest, handoffFiles := sopHandoffInputs(run, transfer)
 	manifest.WriteString(handoffManifest)
 	files = append(files, handoffFiles...)
